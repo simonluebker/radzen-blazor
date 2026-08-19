@@ -811,9 +811,6 @@ namespace Radzen
                             Expression.Property(property, "HasValue"),
                             GetNullableContainsExpression(valueType!, constant!, property)!,
                             Expression.Constant(false, typeof(bool))) :
-                    isEnum ?
-                        Expression.Call(typeof(Enumerable), nameof(Enumerable.Contains),
-                            new Type[] { property.Type! }, constant, notNullCheck(property)) :
                     Expression.Call(typeof(Enumerable), nameof(Enumerable.Contains),
                         new Type[] { property.Type ?? typeof(object) }, constant, notNullCheck(property)),
                 FilterOperator.DoesNotContain => isEnumerable ?
@@ -832,9 +829,6 @@ namespace Radzen
                             Expression.Property(property, "HasValue"),
                             Expression.Not(GetNullableContainsExpression(valueType!, constant!, property)!),
                             Expression.Constant(true, typeof(bool))) :
-                    isEnum ?
-                        Expression.Not(Expression.Call(typeof(Enumerable), nameof(Enumerable.Contains),
-                            new Type[] { property.Type! }, constant, notNullCheck(property))) :
                     Expression.Not(Expression.Call(typeof(Enumerable), nameof(Enumerable.Contains),
                         new Type[] { property.Type! }, constant, notNullCheck(property))),
                 FilterOperator.StartsWith => Expression.Call(notNullCheck(property), typeof(string).GetMethod("StartsWith", new[] { typeof(string) })!, constant),
@@ -894,9 +888,6 @@ namespace Radzen
                                         secondConstant!,
                                         Expression.Property(property, "Value")),
                                     Expression.Constant(false, typeof(bool)))) :
-                        isEnum ?
-                            Expression.Call(typeof(Enumerable), nameof(Enumerable.Contains),
-                                new Type[] { property.Type! }, secondConstant!, notNullCheck(property)) :
                         Expression.Call(typeof(Enumerable), nameof(Enumerable.Contains),
                             new Type[] { property.Type ?? typeof(object) }, secondConstant!, notNullCheck(property)),
                     FilterOperator.NotIn => isEnumerable &&
@@ -921,9 +912,6 @@ namespace Radzen
                                             secondConstant!,
                                             Expression.Property(property, "Value"))),
                                     Expression.Constant(true, typeof(bool)))) :
-                        isEnum ?
-                            Expression.Not(Expression.Call(typeof(Enumerable), nameof(Enumerable.Contains),
-                                new Type[] { property.Type! }, secondConstant!, notNullCheck(property))) :
                         Expression.Not(Expression.Call(typeof(Enumerable), nameof(Enumerable.Contains),
                             new Type[] { property.Type! }, secondConstant!, notNullCheck(property))),
                     FilterOperator.StartsWith => Expression.Call(notNullCheck(property), typeof(string).GetMethod("StartsWith", new[] { typeof(string) })!, secondConstant!),
