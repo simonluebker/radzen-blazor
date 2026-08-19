@@ -787,7 +787,7 @@ namespace Radzen
                 secondConstant = Expression.Constant(secondValue, secondConstantType);
             }
 
-            Expression? primaryExpression = filter.FilterOperator switch
+        Expression? primaryExpression = filter.FilterOperator switch
             {
                 FilterOperator.Equals => Expression.Equal(notNullCheck(property), constant),
                 FilterOperator.NotEquals => Expression.NotEqual(notNullCheck(property), constant),
@@ -798,28 +798,19 @@ namespace Radzen
                 FilterOperator.Contains => isEnumerable ?
                     Expression.Call(typeof(Enumerable), nameof(Enumerable.Contains), new Type[] { property.Type }, constant, notNullCheck(property)) :
                          isEnumerableProperty ? 
-                            Expression.Call(typeof(Enumerable), nameof(Enumerable.Contains), new Type[] { collectionItemType! }, notNullCheck(property), constant) :
+                            Expression.Call(typeof(Enumerable), nameof(Enumerable.Contains), new Type[] { collectionItemType! }, notNullCheck(property), constant) : 
                                 Expression.Call(notNullCheck(property), typeof(string).GetMethod("Contains", new[] { typeof(string) })!, constant),
                 FilterOperator.In => isEnumerable &&
                                     isEnumerableProperty ?
                     Expression.Call(typeof(Enumerable), nameof(Enumerable.Any), new Type[] { collectionItemType! },
                         Expression.Call(typeof(Enumerable), nameof(Enumerable.Intersect), new Type[] { collectionItemType! }, constant, notNullCheck(property))) :
+                    !isEnumerable ?
+                        Expression.Constant(true, typeof(bool)) :
                     isNullableValueType ?
-                        (valueType!.IsArray ?
-                            Expression.Condition(
-                                Expression.Property(property, "HasValue"),
-                                Expression.Call(typeof(Enumerable), nameof(Enumerable.Contains),
-                                    new Type[] { valueType.GetElementType()! },
-                                    constant,
-                                    Expression.Property(property, "Value")),
-                                Expression.Constant(false, typeof(bool))) :
-                            Expression.Condition(
-                                Expression.Property(property, "HasValue"),
-                                Expression.Call(typeof(Enumerable), nameof(Enumerable.Contains),
-                                    new Type[] { Nullable.GetUnderlyingType(property.Type!)! },
-                                    constant,
-                                    Expression.Property(property, "Value")),
-                                Expression.Constant(false, typeof(bool)))) :
+                        Expression.Condition(
+                            Expression.Property(property, "HasValue"),
+                            GetNullableContainsExpression(valueType!, constant!, property)!,
+                            Expression.Constant(false, typeof(bool))) :
                     isEnum ?
                         Expression.Call(typeof(Enumerable), nameof(Enumerable.Contains),
                             new Type[] { property.Type! }, constant, notNullCheck(property)) :
@@ -834,24 +825,13 @@ namespace Radzen
                                     isEnumerableProperty ?
                     Expression.Call(typeof(Enumerable), nameof(Enumerable.Any), new Type[] { collectionItemType! },
                         Expression.Call(typeof(Enumerable), nameof(Enumerable.Except), new Type[] { collectionItemType! }, constant, notNullCheck(property))) :
+                    !isEnumerable ?
+                        Expression.Constant(true, typeof(bool)) :
                     isNullableValueType ?
-                        (valueType!.IsArray ?
-                            Expression.Condition(
-                                Expression.Property(property, "HasValue"),
-                                Expression.Not(
-                                    Expression.Call(typeof(Enumerable), nameof(Enumerable.Contains),
-                                        new Type[] { valueType.GetElementType()! },
-                                        constant,
-                                        Expression.Property(property, "Value"))),
-                                Expression.Constant(true, typeof(bool))) :
-                            Expression.Condition(
-                                Expression.Property(property, "HasValue"),
-                                Expression.Not(
-                                    Expression.Call(typeof(Enumerable), nameof(Enumerable.Contains),
-                                        new Type[] { Nullable.GetUnderlyingType(property.Type!)! },
-                                        constant,
-                                        Expression.Property(property, "Value"))),
-                                Expression.Constant(true, typeof(bool)))) :
+                        Expression.Condition(
+                            Expression.Property(property, "HasValue"),
+                            Expression.Not(GetNullableContainsExpression(valueType!, constant!, property)!),
+                            Expression.Constant(true, typeof(bool))) :
                     isEnum ?
                         Expression.Not(Expression.Call(typeof(Enumerable), nameof(Enumerable.Contains),
                             new Type[] { property.Type! }, constant, notNullCheck(property))) :
@@ -1520,6 +1500,125 @@ namespace Radzen
         public static bool IsEnumerable(Type? type)
         {
             return type != null && (typeof(IEnumerable).IsAssignableFrom(type) || typeof(IEnumerable<>).IsAssignableFrom(type)) && type != typeof(string);
+        }
+
+        /// <summary>
+        /// Gets the enumerable element type from an array or IEnumerable type.
+        /// Returns null if the type is not a known collection type.
+        /// </summary>
+        private static Type? GetEnumerableElementType(Type type)
+        {
+            if (type.IsArray)
+            {
+                return type.GetElementType();
+            }
+            if (type.IsGenericType && type.GetGenericTypeDefinition() == typeof(IEnumerable<>))
+            {
+                return type.GetGenericArguments()[0];
+            }
+            // For other IEnumerable types, check interfaces
+            var enumerableInterface = type.GetInterfaces()
+                .FirstOrDefault(i => i.IsGenericType && i.GetGenericTypeDefinition() == typeof(IEnumerable<>));
+            return enumerableInterface?.GetGenericArguments()[0];
+        }
+
+        /// <summary>
+        /// Creates an expression for Enumerable.Contains that handles type mismatches between collection elements and property values.
+        /// This is needed when the FilterValue collection has elements of a different type than Nullable.GetUnderlyingType(property.Type).
+        /// </summary>
+        private static Expression? GetNullableContainsExpression(Type valueType, Expression constant, Expression property)
+        {
+            Type underlyingType = Nullable.GetUnderlyingType(property.Type)!;
+            var elementType = GetEnumerableElementType(valueType);
+            
+            if (elementType == null)
+            {
+                return null;
+            }
+
+            if (elementType == underlyingType)
+            {
+                // Types match directly (e.g. both are `int`)
+                return Expression.Call(
+                    typeof(Enumerable),
+                    nameof(Enumerable.Contains),
+                    new Type[] { elementType },
+                    constant,
+                    Expression.Property(property, "Value"));
+            }
+
+            // Check if element type is Nullable<T> where T matches underlyingType (e.g. List<long?> where property is long?)
+            if (elementType.IsGenericType && elementType.GetGenericTypeDefinition() == typeof(Nullable<>))
+            {
+                Type elementUnderlying = Nullable.GetUnderlyingType(elementType)!;
+                if (elementUnderlying == underlyingType)
+                {
+                    // Element is Nullable<long>, property is Nullable<long> - use direct comparison
+                    return Expression.Call(
+                        typeof(Enumerable),
+                        nameof(Enumerable.Contains),
+                        new Type[] { elementType },
+                        constant,
+                        property);
+                }
+            }
+
+            // Types don't match - need to cast/select before calling Contains
+            if (valueType.IsArray)
+            {
+                // For arrays, use .Cast<T>().Select(x => (UnderlyingType)x).Contains(underlyingType
+                Expression casted = Expression.Call(
+                    typeof(Enumerable),
+                    nameof(Enumerable.Cast),
+                    new Type[] { elementType },
+                    constant);
+                
+                var selectParam = Expression.Parameter(elementType, "x");
+                Expression selected = Expression.Call(
+                    typeof(Enumerable),
+                    nameof(Enumerable.Select),
+                    new Type[] { elementType, underlyingType },
+                    casted,
+                    Expression.Lambda(
+                        Expression.Convert(selectParam, underlyingType),
+                        selectParam));
+
+                return Expression.Call(
+                    typeof(Enumerable),
+                    nameof(Enumerable.Contains),
+                    new Type[] { underlyingType },
+                    selected,
+                    Expression.Property(property, "Value"));
+            }
+
+            if (valueType.IsGenericType && typeof(IEnumerable<>).IsAssignableFrom(valueType))
+            {
+                // For IEnumerable<T>, use .Cast<T>().Select(x => (UnderlyingType)x).Contains(underlyingType
+                Expression casted = Expression.Call(
+                    typeof(Enumerable),
+                    nameof(Enumerable.Cast),
+                    new Type[] { elementType },
+                    constant);
+
+                var selectParam = Expression.Parameter(elementType, "elem");
+                Expression selected = Expression.Call(
+                    typeof(Enumerable),
+                    nameof(Enumerable.Select),
+                    new Type[] { elementType, underlyingType },
+                    casted,
+                    Expression.Lambda(
+                        Expression.Convert(selectParam, underlyingType),
+                        selectParam));
+
+                return Expression.Call(
+                    typeof(Enumerable),
+                    nameof(Enumerable.Contains),
+                    new Type[] { underlyingType },
+                    selected,
+                    Expression.Property(property, "Value"));
+            }
+
+            return null;
         }
 
         /// <summary>

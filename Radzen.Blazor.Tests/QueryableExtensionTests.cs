@@ -2750,6 +2750,196 @@ namespace Radzen.Blazor.Tests
             Assert.Contains(result, r => r.Id == 2);
             Assert.Contains(result, r => r.Id == 3);
         }
+        [Fact]
+public void Where_InWithNullFilterValue_DoesNotFilter()
+{
+    var testData = new[]
+    {
+        new { Id = 1, ClientNr = (long?)100 },
+        new { Id = 2, ClientNr = default(long?) }
+    }.AsQueryable();
+
+    var filters = new List<FilterDescriptor>
+    {
+        new FilterDescriptor { Property = "ClientNr", FilterValue = null, FilterOperator = FilterOperator.In }
+    };
+
+    var result = testData.Where(filters, LogicalFilterOperator.And, FilterCaseSensitivity.Default).ToList();
+
+    Assert.Equal(2, result.Count);
+}
+
+[Fact]
+public void Where_NotInWithNullFilterValue_DoesNotFilter()
+{
+    var testData = new[]
+    {
+        new { Id = 1, ClientNr = (long?)100 },
+        new { Id = 2, ClientNr = default(long?) }
+    }.AsQueryable();
+
+    var filters = new List<FilterDescriptor>
+    {
+        new FilterDescriptor { Property = "ClientNr", FilterValue = null, FilterOperator = FilterOperator.NotIn }
+    };
+
+    var result = testData.Where(filters, LogicalFilterOperator.And, FilterCaseSensitivity.Default).ToList();
+
+    Assert.Equal(2, result.Count);
+}
+
+[Fact]
+public void Where_InWithScalarFilterValue_DoesNotFilter()
+{
+    var testData = new[]
+    {
+        new { Id = 1, ClientNr = (long?)100 },
+        new { Id = 2, ClientNr = (long?)200 }
+    }.AsQueryable();
+
+    var filters = new List<FilterDescriptor>
+    {
+        new FilterDescriptor { Property = "ClientNr", FilterValue = 100L, FilterOperator = FilterOperator.In }
+    };
+
+    var result = testData.Where(filters, LogicalFilterOperator.And, FilterCaseSensitivity.Default).ToList();
+
+    Assert.Equal(2, result.Count);
+}
+
+[Fact]
+public void Where_InWithScalarEnumFilterValue_DoesNotFilter()
+{
+    var testData = new[]
+    {
+        new { Id = 1, Day = DayOfWeek.Monday },
+        new { Id = 2, Day = DayOfWeek.Friday }
+    }.AsQueryable();
+
+    var filters = new List<FilterDescriptor>
+    {
+        new FilterDescriptor { Property = "Day", FilterValue = DayOfWeek.Monday, FilterOperator = FilterOperator.In }
+    };
+
+    var result = testData.Where(filters, LogicalFilterOperator.And, FilterCaseSensitivity.Default).ToList();
+
+    Assert.Equal(2, result.Count);
+}
+
+[Fact]
+public void Where_FiltersNullableScalarProperty_WithIn_NullableElementList()
+{
+    var testData = new[]
+    {
+        new { Id = 1, ClientNr = (long?)100 },
+        new { Id = 2, ClientNr = (long?)200 },
+        new { Id = 3, ClientNr = (long?)300 },
+        new { Id = 4, ClientNr = default(long?) }
+    }.AsQueryable();
+
+    var filters = new List<FilterDescriptor>
+    {
+        new FilterDescriptor { Property = "ClientNr", FilterValue = new List<long?> { 100, 300 }, FilterOperator = FilterOperator.In }
+    };
+
+    var result = testData.Where(filters, LogicalFilterOperator.And, FilterCaseSensitivity.Default).ToList();
+
+    Assert.Equal(2, result.Count);
+    Assert.Contains(result, r => r.Id == 1);
+    Assert.Contains(result, r => r.Id == 3);
+}
+
+[Fact]
+public void Where_FiltersNullableScalarProperty_WithIn_NullableElementArray()
+{
+    var testData = new[]
+    {
+        new { Id = 1, ClientNr = (long?)100 },
+        new { Id = 2, ClientNr = (long?)200 },
+        new { Id = 3, ClientNr = (long?)300 },
+        new { Id = 4, ClientNr = default(long?) }
+    }.AsQueryable();
+
+    var filters = new List<FilterDescriptor>
+    {
+        new FilterDescriptor { Property = "ClientNr", FilterValue = new long?[] { 100, 300 }, FilterOperator = FilterOperator.In }
+    };
+
+    var result = testData.Where(filters, LogicalFilterOperator.And, FilterCaseSensitivity.Default).ToList();
+
+    Assert.Equal(2, result.Count);
+    Assert.Contains(result, r => r.Id == 1);
+    Assert.Contains(result, r => r.Id == 3);
+}
+
+[Fact]
+public void Where_FiltersNullableScalarProperty_WithIn_ObjectList()
+{
+    var testData = new[]
+    {
+        new { Id = 1, ClientNr = (long?)100 },
+        new { Id = 2, ClientNr = (long?)200 },
+        new { Id = 3, ClientNr = (long?)300 },
+        new { Id = 4, ClientNr = default(long?) }
+    }.AsQueryable();
+
+    var filters = new List<FilterDescriptor>
+    {
+        new FilterDescriptor { Property = "ClientNr", FilterValue = new List<object> { 100L, 300L }, FilterOperator = FilterOperator.In }
+    };
+
+    var result = testData.Where(filters, LogicalFilterOperator.And, FilterCaseSensitivity.Default).ToList();
+
+    Assert.Equal(2, result.Count);
+    Assert.Contains(result, r => r.Id == 1);
+    Assert.Contains(result, r => r.Id == 3);
+}
+
+[Fact]
+public void Where_FiltersNullableScalarProperty_WithIn_DifferentNumericElementType()
+{
+    var testData = new[]
+    {
+        new { Id = 1, ClientNr = (long?)100 },
+        new { Id = 2, ClientNr = (long?)200 },
+        new { Id = 3, ClientNr = (long?)300 },
+        new { Id = 4, ClientNr = default(long?) }
+    }.AsQueryable();
+
+    var filters = new List<FilterDescriptor>
+    {
+        new FilterDescriptor { Property = "ClientNr", FilterValue = new int[] { 100, 300 }, FilterOperator = FilterOperator.In }
+    };
+
+    var result = testData.Where(filters, LogicalFilterOperator.And, FilterCaseSensitivity.Default).ToList();
+
+    Assert.Equal(2, result.Count);
+    Assert.Contains(result, r => r.Id == 1);
+    Assert.Contains(result, r => r.Id == 3);
+}
+
+[Fact]
+public void Where_FiltersNullableScalarProperty_WithNotIn_NullableElementList()
+{
+    var testData = new[]
+    {
+        new { Id = 1, ClientNr = (long?)100 },
+        new { Id = 2, ClientNr = (long?)200 },
+        new { Id = 3, ClientNr = (long?)300 },
+        new { Id = 4, ClientNr = default(long?) }
+    }.AsQueryable();
+
+    var filters = new List<FilterDescriptor>
+    {
+        new FilterDescriptor { Property = "ClientNr", FilterValue = new List<long?> { 100, 300 }, FilterOperator = FilterOperator.NotIn }
+    };
+
+    var result = testData.Where(filters, LogicalFilterOperator.And, FilterCaseSensitivity.Default).ToList();
+
+    Assert.Equal(2, result.Count);
+    Assert.Contains(result, r => r.Id == 2);
+    Assert.Contains(result, r => r.Id == 4);
+}
     }
 }
 
