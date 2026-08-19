@@ -872,46 +872,26 @@ namespace Radzen
                                         isEnumerableProperty ?
                         Expression.Call(typeof(Enumerable), nameof(Enumerable.Any), new Type[] { collectionItemType! },
                             Expression.Call(typeof(Enumerable), nameof(Enumerable.Intersect), new Type[] { collectionItemType! }, secondConstant!, notNullCheck(property))) :
+                        !isEnumerable ?
+                            Expression.Constant(true, typeof(bool)) :
                         isNullableValueType ?
-                            (secondValueType!.IsArray ?
-                                Expression.Condition(
-                                    Expression.Property(property, "HasValue"),
-                                    Expression.Call(typeof(Enumerable), nameof(Enumerable.Contains),
-                                        new Type[] { secondValueType.GetElementType()! },
-                                        secondConstant!,
-                                        Expression.Property(property, "Value")),
-                                    Expression.Constant(false, typeof(bool))) :
-                                Expression.Condition(
-                                    Expression.Property(property, "HasValue"),
-                                    Expression.Call(typeof(Enumerable), nameof(Enumerable.Contains),
-                                        new Type[] { Nullable.GetUnderlyingType(property.Type!)! },
-                                        secondConstant!,
-                                        Expression.Property(property, "Value")),
-                                    Expression.Constant(false, typeof(bool)))) :
+                            Expression.Condition(
+                                Expression.Property(property, "HasValue"),
+                                GetNullableContainsExpression(secondValueType!, secondConstant!, property)!,
+                                Expression.Constant(false, typeof(bool))) :
                         Expression.Call(typeof(Enumerable), nameof(Enumerable.Contains),
                             new Type[] { property.Type ?? typeof(object) }, secondConstant!, notNullCheck(property)),
                     FilterOperator.NotIn => isEnumerable &&
                                         isEnumerableProperty ?
                         Expression.Call(typeof(Enumerable), nameof(Enumerable.Any), new Type[] { collectionItemType! },
                             Expression.Call(typeof(Enumerable), nameof(Enumerable.Except), new Type[] { collectionItemType! }, secondConstant!, notNullCheck(property))) :
+                        !isEnumerable ?
+                            Expression.Constant(true, typeof(bool)) :
                         isNullableValueType ?
-                            (secondValueType!.IsArray ?
-                                Expression.Condition(
-                                    Expression.Property(property, "HasValue"),
-                                    Expression.Not(
-                                        Expression.Call(typeof(Enumerable), nameof(Enumerable.Contains),
-                                            new Type[] { secondValueType.GetElementType()! },
-                                            secondConstant!,
-                                            Expression.Property(property, "Value"))),
-                                    Expression.Constant(true, typeof(bool))) :
-                                Expression.Condition(
-                                    Expression.Property(property, "HasValue"),
-                                    Expression.Not(
-                                        Expression.Call(typeof(Enumerable), nameof(Enumerable.Contains),
-                                            new Type[] { Nullable.GetUnderlyingType(property.Type!)! },
-                                            secondConstant!,
-                                            Expression.Property(property, "Value"))),
-                                    Expression.Constant(true, typeof(bool)))) :
+                            Expression.Condition(
+                                Expression.Property(property, "HasValue"),
+                                Expression.Not(GetNullableContainsExpression(secondValueType!, secondConstant!, property)!),
+                                Expression.Constant(true, typeof(bool))) :
                         Expression.Not(Expression.Call(typeof(Enumerable), nameof(Enumerable.Contains),
                             new Type[] { property.Type! }, secondConstant!, notNullCheck(property))),
                     FilterOperator.StartsWith => Expression.Call(notNullCheck(property), typeof(string).GetMethod("StartsWith", new[] { typeof(string) })!, secondConstant!),
