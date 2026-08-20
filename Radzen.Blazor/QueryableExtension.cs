@@ -1530,45 +1530,18 @@ namespace Radzen
                         property);
                 }
             }
-
+            
             // Types don't match - need to cast/select before calling Contains
-            if (valueType.IsArray)
+            if ((valueType.IsGenericType && typeof(IEnumerable<>).IsAssignableFrom(valueType)) || valueType.IsArray)
             {
-                // For arrays, use .Cast<T>().Select(x => (UnderlyingType)x).Contains(underlyingType
+                // use .Cast<T>().Select(x => (UnderlyingType)x).Contains(underlyingType
                 Expression casted = Expression.Call(
                     typeof(Enumerable),
                     nameof(Enumerable.Cast),
                     new Type[] { elementType },
                     constant);
-                
+
                 var selectParam = Expression.Parameter(elementType, "x");
-                Expression selected = Expression.Call(
-                    typeof(Enumerable),
-                    nameof(Enumerable.Select),
-                    new Type[] { elementType, underlyingType },
-                    casted,
-                    Expression.Lambda(
-                        Expression.Convert(selectParam, underlyingType),
-                        selectParam));
-
-                return Expression.Call(
-                    typeof(Enumerable),
-                    nameof(Enumerable.Contains),
-                    new Type[] { underlyingType },
-                    selected,
-                    Expression.Property(property, "Value"));
-            }
-
-            if (valueType.IsGenericType && typeof(IEnumerable<>).IsAssignableFrom(valueType))
-            {
-                // For IEnumerable<T>, use .Cast<T>().Select(x => (UnderlyingType)x).Contains(underlyingType
-                Expression casted = Expression.Call(
-                    typeof(Enumerable),
-                    nameof(Enumerable.Cast),
-                    new Type[] { elementType },
-                    constant);
-
-                var selectParam = Expression.Parameter(elementType, "elem");
                 Expression selected = Expression.Call(
                     typeof(Enumerable),
                     nameof(Enumerable.Select),
